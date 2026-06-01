@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Wanderlist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0e10;
+    --surface: #16161a;
+    --surface2: #1e1e24;
+    --surface3: #26262e;
+    --border: #2a2a34;
+    --accent: #c9a96e;
+    --accent-dim: rgba(201,169,110,0.12);
+    --accent-glow: rgba(201,169,110,0.25);
+    --text: #e8e6e0;
+    --text-dim: #8a8880;
+    --text-faint: #4a4a52;
+    --hotel: #6e9ecb;
+    --hotel-dim: rgba(110,158,203,0.12);
+    --cafe: #c87e6e;
+    --cafe-dim: rgba(200,126,110,0.12);
+    --place: #7ec87e;
+    --place-dim: rgba(126,200,126,0.12);
+    --radius: 16px;
+    --radius-sm: 10px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  /* ── GRAIN OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.6;
+  }
+
+  /* ── APP WRAPPER ── */
+  #app {
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 100dvh;
+    position: relative;
+  }
+
+  /* ── SCREENS ── */
+  .screen {
+    display: none;
+    flex-direction: column;
+    min-height: 100dvh;
+    padding-bottom: 32px;
+    animation: slideIn 0.28s cubic-bezier(0.22,1,0.36,1);
+  }
+  .screen.active { display: flex; }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(24px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes slideBack {
+    from { opacity: 0; transform: translateX(-24px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  .screen.back-anim { animation: slideBack 0.28s cubic-bezier(0.22,1,0.36,1); }
+
+  /* ── HEADER ── */
+  .header {
+    padding: 52px 20px 20px;
+    position: relative;
+  }
+  .header-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 4px;
+  }
+  .back-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-dim);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    font-size: 16px;
+    transition: all 0.18s;
+  }
+  .back-btn:active { background: var(--surface3); transform: scale(0.92); }
+  .header-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 28px;
+    font-weight: 300;
+    letter-spacing: 0.01em;
+    color: var(--text);
+    line-height: 1.1;
+  }
+  .header-subtitle {
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-top: 2px;
+    padding-left: 48px;
+  }
+  .brand {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 32px;
+    font-weight: 300;
+    letter-spacing: 0.08em;
+    color: var(--text);
+  }
+  .brand span { color: var(--accent); font-style: italic; }
+  .brand-tagline {
+    font-size: 11px;
+    color: var(--text-faint);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  /* ── ACCENT LINE ── */
+  .accent-line {
+    width: 32px; height: 1px;
+    background: var(--accent);
+    margin: 16px 20px 0;
+    opacity: 0.6;
+  }
+
+  /* ── CONTENT AREA ── */
+  .content { padding: 12px 16px; flex: 1; }
+
+  /* ── CARD GRID (countries / cities) ── */
+  .card-grid { display: flex; flex-direction: column; gap: 10px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 18px 18px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    transition: all 0.18s;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity 0.18s;
+  }
+  .card:active { background: var(--surface2); transform: scale(0.985); }
+  .card:active::before { opacity: 1; }
+
+  .card-left { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+  .card-name {
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card-meta { font-size: 12px; color: var(--text-dim); }
+
+  .card-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .card-arrow { color: var(--text-faint); font-size: 14px; }
+  .delete-btn {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-faint);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.18s;
+  }
+  .delete-btn:active { background: rgba(200,80,80,0.15); border-color: rgba(200,80,80,0.4); color: #c85050; }
+
+  /* ── ADD FORM ── */
+  .add-form {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .add-form-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .add-form-col { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+
+  .field {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    color: var(--text);
+    outline: none;
+    width: 100%;
+    transition: border-color 0.18s;
+  }
+  .field::placeholder { color: var(--text-faint); }
+  .field:focus { border-color: var(--accent); }
+
+  textarea.field {
+    resize: none;
+    height: 64px;
+    line-height: 1.5;
+  }
+
+  .add-btn {
+    background: var(--accent);
+    color: #0e0e10;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 0 18px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    white-space: nowrap;
+    min-width: 64px;
+    transition: all 0.18s;
+  }
+  .add-btn:active { transform: scale(0.94); opacity: 0.85; }
+
+  /* ── CATEGORY CARDS ── */
+  .cat-section { margin-bottom: 16px; }
+  .cat-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius) var(--radius) 0 0;
+    cursor: pointer;
+    user-select: none;
+  }
+  .cat-header.collapsed { border-radius: var(--radius); }
+  .cat-icon { font-size: 18px; }
+  .cat-title {
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    flex: 1;
+  }
+  .cat-count {
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 500;
+  }
+  .cat-chevron {
+    color: var(--text-faint);
+    font-size: 12px;
+    transition: transform 0.2s;
+  }
+  .cat-chevron.open { transform: rotate(180deg); }
+
+  .cat-body {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 var(--radius) var(--radius);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .cat-body.hidden { display: none; }
+
+  /* category accent colors */
+  .cat-hotel .cat-header { border-left: 3px solid var(--hotel); }
+  .cat-hotel .cat-title { color: var(--hotel); }
+  .cat-hotel .cat-count { background: var(--hotel-dim); color: var(--hotel); }
+  .cat-hotel .cat-body { border-left: 3px solid var(--hotel); border-color: var(--border); border-left-color: var(--hotel); }
+
+  .cat-cafe .cat-header { border-left: 3px solid var(--cafe); }
+  .cat-cafe .cat-title { color: var(--cafe); }
+  .cat-cafe .cat-count { background: var(--cafe-dim); color: var(--cafe); }
+  .cat-cafe .cat-body { border-left: 3px solid var(--cafe); border-color: var(--border); border-left-color: var(--cafe); }
+
+  .cat-place .cat-header { border-left: 3px solid var(--place); }
+  .cat-place .cat-title { color: var(--place); }
+  .cat-place .cat-count { background: var(--place-dim); color: var(--place); }
+  .cat-place .cat-body { border-left: 3px solid var(--place); border-color: var(--border); border-left-color: var(--place); }
+
+  /* ── ITEM CARD ── */
+  .item-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 12px 12px 14px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .item-info { flex: 1; min-width: 0; }
+  .item-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    word-break: break-word;
+  }
+  .item-note {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 4px;
+    word-break: break-word;
+    line-height: 1.5;
+  }
+
+  /* ── ITEM ADD FORM (inside category) ── */
+  .item-add {
+    background: var(--surface3);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .item-add-row { display: flex; gap: 8px; }
+  .item-add .field { font-size: 13px; padding: 10px 12px; }
+  .item-add .add-btn { padding: 10px 14px; font-size: 13px; }
+
+  /* ── EMPTY STATE ── */
+  .empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-faint);
+  }
+  .empty-icon { font-size: 36px; margin-bottom: 10px; opacity: 0.4; }
+  .empty-text { font-size: 13px; letter-spacing: 0.04em; }
+
+  /* ── TOAST ── */
+  #toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 13px;
+    padding: 10px 20px;
+    border-radius: 40px;
+    transition: transform 0.3s cubic-bezier(0.22,1,0.36,1);
+    z-index: 1000;
+    white-space: nowrap;
+    box-shadow: var(--shadow);
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ── DIVIDER ── */
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    padding: 4px 4px 10px;
+  }
+
+  /* ── SCROLL ── */
+  ::-webkit-scrollbar { display: none; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- SCREEN: Countries -->
+  <div id="screen-countries" class="screen active">
+    <div class="header">
+      <div class="header-top">
+        <div>
+          <div class="brand">Wander<span>list</span></div>
+          <div class="brand-tagline">Your travel universe</div>
+        </div>
+      </div>
+    </div>
+    <div class="accent-line"></div>
+    <div class="content">
+      <div class="add-form">
+        <div class="add-form-row">
+          <input class="field" id="inp-country" placeholder="Add a country…" maxlength="60" autocomplete="off">
+          <button class="add-btn" onclick="addCountry()">Add</button>
+        </div>
+      </div>
+      <div class="section-label">Destinations</div>
+      <div class="card-grid" id="list-countries"></div>
+    </div>
+  </div>
+
+  <!-- SCREEN: Cities -->
+  <div id="screen-cities" class="screen">
+    <div class="header">
+      <div class="header-top">
+        <button class="back-btn" onclick="goBack('countries')">&#8592;</button>
+        <div>
+          <div class="header-title" id="lbl-country"></div>
+          <div class="header-subtitle" id="lbl-country-sub"></div>
+        </div>
+      </div>
+    </div>
+    <div class="accent-line"></div>
+    <div class="content">
+      <div class="add-form">
+        <div class="add-form-row">
+          <input class="field" id="inp-city" placeholder="Add a city or region…" maxlength="60" autocomplete="off">
+          <button class="add-btn" onclick="addCity()">Add</button>
+        </div>
+      </div>
+      <div class="section-label">Cities &amp; Regions</div>
+      <div class="card-grid" id="list-cities"></div>
+    </div>
+  </div>
+
+  <!-- SCREEN: Categories -->
+  <div id="screen-categories" class="screen">
+    <div class="header">
+      <div class="header-top">
+        <button class="back-btn" onclick="goBack('cities')">&#8592;</button>
+        <div>
+          <div class="header-title" id="lbl-city"></div>
+          <div class="header-subtitle" id="lbl-city-sub"></div>
+        </div>
+      </div>
+    </div>
+    <div class="accent-line"></div>
+    <div class="content" id="content-categories"></div>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── STATE ──
+const CATEGORIES = [
+  { key: 'hotels',  icon: '🏨', label: 'Hotels & Accommodations', cls: 'cat-hotel' },
+  { key: 'cafes',   icon: '☕', label: 'Cafes & Restaurants',      cls: 'cat-cafe'  },
+  { key: 'places',  icon: '📍', label: 'Places & Things To Do',    cls: 'cat-place' },
+];
+
+let data = {};         // { countryId: { name, cities: { cityId: { name, hotels:[], cafes:[], places:[] } } } }
+let curCountry = null;
+let curCity    = null;
+let catOpen    = { hotels: true, cafes: true, places: true };
+
+// ── PERSISTENCE ──
+function save() {
+  localStorage.setItem('wanderlist_v1', JSON.stringify(data));
+}
+function load() {
+  try { data = JSON.parse(localStorage.getItem('wanderlist_v1')) || {}; }
+  catch { data = {}; }
+}
+
+// ── ID ──
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+// ── TOAST ──
+let _toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// ── NAVIGATION ──
+function showScreen(name, isBack = false) {
+  document.querySelectorAll('.screen').forEach(s => {
+    s.classList.remove('active', 'back-anim');
+  });
+  const el = document.getElementById('screen-' + name);
+  if (isBack) el.classList.add('back-anim');
+  el.classList.add('active');
+}
+
+function goBack(to) {
+  if (to === 'countries') { renderCountries(); showScreen('countries', true); }
+  if (to === 'cities')    { renderCities();    showScreen('cities',    true); }
+}
+
+// ── COUNTRIES ──
+function addCountry() {
+  const inp = document.getElementById('inp-country');
+  const name = inp.value.trim();
+  if (!name) return;
+  const id = uid();
+  data[id] = { name, cities: {} };
+  save();
+  inp.value = '';
+  renderCountries();
+  toast('Added ' + name);
+}
+
+function deleteCountry(id, e) {
+  e.stopPropagation();
+  const name = data[id]?.name;
+  delete data[id];
+  save();
+  renderCountries();
+  toast('Removed ' + name);
+}
+
+function openCountry(id) {
+  curCountry = id;
+  document.getElementById('lbl-country').textContent = data[id].name;
+  const count = Object.keys(data[id].cities).length;
+  document.getElementById('lbl-country-sub').textContent = count + (count === 1 ? ' city' : ' cities');
+  renderCities();
+  showScreen('cities');
+}
+
+function renderCountries() {
+  const el = document.getElementById('list-countries');
+  const keys = Object.keys(data);
+  if (!keys.length) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">🌍</div><div class="empty-text">No countries yet.<br>Add one above.</div></div>';
+    return;
+  }
+  el.innerHTML = keys.map(id => {
+    const c = data[id];
+    const cityCount = Object.keys(c.cities).length;
+    const meta = cityCount + (cityCount === 1 ? ' city' : ' cities');
+    return `<div class="card" onclick="openCountry('${id}')">
+      <div class="card-left">
+        <div class="card-name">${esc(c.name)}</div>
+        <div class="card-meta">${meta}</div>
+      </div>
+      <div class="card-right">
+        <button class="delete-btn" onclick="deleteCountry('${id}',event)">✕</button>
+        <span class="card-arrow">›</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── CITIES ──
+function addCity() {
+  const inp = document.getElementById('inp-city');
+  const name = inp.value.trim();
+  if (!name || !curCountry) return;
+  const id = uid();
+  data[curCountry].cities[id] = { name, hotels: [], cafes: [], places: [] };
+  save();
+  inp.value = '';
+  // update subtitle
+  const count = Object.keys(data[curCountry].cities).length;
+  document.getElementById('lbl-country-sub').textContent = count + (count === 1 ? ' city' : ' cities');
+  renderCities();
+  toast('Added ' + name);
+}
+
+function deleteCity(id, e) {
+  e.stopPropagation();
+  const name = data[curCountry].cities[id]?.name;
+  delete data[curCountry].cities[id];
+  save();
+  const count = Object.keys(data[curCountry].cities).length;
+  document.getElementById('lbl-country-sub').textContent = count + (count === 1 ? ' city' : ' cities');
+  renderCities();
+  toast('Removed ' + name);
+}
+
+function openCity(id) {
+  curCity = id;
+  const city = data[curCountry].cities[id];
+  document.getElementById('lbl-city').textContent = city.name;
+  document.getElementById('lbl-city-sub').textContent = data[curCountry].name;
+  renderCategories();
+  showScreen('categories');
+}
+
+function renderCities() {
+  const el = document.getElementById('list-cities');
+  const cities = data[curCountry]?.cities || {};
+  const keys = Object.keys(cities);
+  if (!keys.length) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">🏙️</div><div class="empty-text">No cities yet.<br>Add one above.</div></div>';
+    return;
+  }
+  el.innerHTML = keys.map(id => {
+    const c = cities[id];
+    const total = (c.hotels?.length||0) + (c.cafes?.length||0) + (c.places?.length||0);
+    const meta = total + (total === 1 ? ' item' : ' items') + ' saved';
+    return `<div class="card" onclick="openCity('${id}')">
+      <div class="card-left">
+        <div class="card-name">${esc(c.name)}</div>
+        <div class="card-meta">${meta}</div>
+      </div>
+      <div class="card-right">
+        <button class="delete-btn" onclick="deleteCity('${id}',event)">✕</button>
+        <span class="card-arrow">›</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── CATEGORIES ──
+function renderCategories() {
+  const city = data[curCountry].cities[curCity];
+  const el = document.getElementById('content-categories');
+
+  el.innerHTML = CATEGORIES.map(cat => {
+    const items = city[cat.key] || [];
+    const open = catOpen[cat.key];
+    return `
+    <div class="cat-section ${cat.cls}">
+      <div class="cat-header ${open ? '' : 'collapsed'}" onclick="toggleCat('${cat.key}')">
+        <span class="cat-icon">${cat.icon}</span>
+        <span class="cat-title">${cat.label}</span>
+        <span class="cat-count">${items.length}</span>
+        <span class="cat-chevron ${open ? 'open' : ''}">▾</span>
+      </div>
+      <div class="cat-body ${open ? '' : 'hidden'}" id="catbody-${cat.key}">
+        <div class="item-add">
+          <input class="field" id="inp-${cat.key}-name" placeholder="Name…" maxlength="80" autocomplete="off">
+          <div class="item-add-row">
+            <input class="field" id="inp-${cat.key}-note" placeholder="Notes / link (optional)" maxlength="200" autocomplete="off" style="flex:1">
+            <button class="add-btn" onclick="addItem('${cat.key}')">Add</button>
+          </div>
+        </div>
+        ${items.length ? items.map((item,i) => `
+          <div class="item-card">
+            <div class="item-info">
+              <div class="item-name">${esc(item.name)}</div>
+              ${item.note ? `<div class="item-note">${esc(item.note)}</div>` : ''}
+            </div>
+            <button class="delete-btn" onclick="deleteItem('${cat.key}',${i})">✕</button>
+          </div>`).join('') : `<div style="font-size:12px;color:var(--text-faint);padding:4px 2px;">Nothing here yet.</div>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleCat(key) {
+  catOpen[key] = !catOpen[key];
+  renderCategories();
+}
+
+function addItem(catKey) {
+  const nameInp = document.getElementById(`inp-${catKey}-name`);
+  const noteInp = document.getElementById(`inp-${catKey}-note`);
+  const name = nameInp.value.trim();
+  if (!name) { nameInp.focus(); return; }
+  const note = noteInp.value.trim();
+  const city = data[curCountry].cities[curCity];
+  if (!city[catKey]) city[catKey] = [];
+  city[catKey].push({ name, note });
+  save();
+  nameInp.value = '';
+  noteInp.value = '';
+  catOpen[catKey] = true;
+  renderCategories();
+  toast('Saved to ' + CATEGORIES.find(c=>c.key===catKey).label);
+  // re-focus
+  setTimeout(() => document.getElementById(`inp-${catKey}-name`)?.focus(), 50);
+}
+
+function deleteItem(catKey, index) {
+  const city = data[curCountry].cities[curCity];
+  const name = city[catKey][index]?.name;
+  city[catKey].splice(index, 1);
+  save();
+  renderCategories();
+  toast('Removed ' + name);
+}
+
+// ── UTILS ──
+function esc(str) {
+  return String(str)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── ENTER KEY SUPPORT ──
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const id = document.activeElement?.id;
+  if (id === 'inp-country') addCountry();
+  if (id === 'inp-city')    addCity();
+  CATEGORIES.forEach(cat => {
+    if (id === `inp-${cat.key}-name` || id === `inp-${cat.key}-note`) addItem(cat.key);
+  });
+});
+
+// ── BOOT ──
+load();
+renderCountries();
+</script>
+</body>
+</html>
